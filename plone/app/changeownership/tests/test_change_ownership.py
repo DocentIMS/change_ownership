@@ -151,6 +151,21 @@ class ChangeOwnershipTestCase(unittest.TestCase):
         # The root page is outside '/sub' and must be untouched.
         self.assertEqual(self.portal.page.Creator(), TEST_USER_ID)
 
+    def test_path_filter_without_leading_slash(self):
+        """A path missing the leading slash is normalised, not mismatched."""
+        self.portal.invokeFactory(type_name="Folder", id='sub', title="Sub")
+        self.portal.sub.invokeFactory(
+            type_name="Document", id='inside', title="Inside")
+        self._change(oldowners=[TEST_USER_ID], newowner='user', path='sub')
+        self.assertEqual(self.portal.sub.inside.Creator(), 'user')
+        self.assertEqual(self.portal.page.Creator(), TEST_USER_ID)
+
+    def test_same_old_and_new_owner_is_noop(self):
+        """Selecting only the new owner as old owner does nothing, with a hint."""
+        view = self._change(oldowners=[TEST_USER_ID], newowner=TEST_USER_ID)
+        self.assertIn(view.same_owner_message, view.status)
+        self.assertEqual(self.portal.page.Creator(), TEST_USER_ID)
+
     def test_members_folder_excluded_when_checked(self):
         members = self._make_members_doc()
         self._change(oldowners=[TEST_USER_ID], newowner='user',

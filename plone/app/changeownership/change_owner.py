@@ -18,6 +18,7 @@ class ChangeOwner(BrowserView):
 
     need_oldowners_message = _(u"You have to select one or more from the old owners.")
     need_newowner_message = _(u"You have to select a new owner.")
+    same_owner_message = _(u"Nothing to do: the new owner was the only selected old owner.")
     objects_updated_message = _(u"Objects updated")
 
     @property
@@ -30,11 +31,19 @@ class ChangeOwner(BrowserView):
 
     def exclude_members_folder(self):
         """Do we have to exclude the members folder ? """
-        return self.request.form.get('exclude_members_folder', True)
+        if 'submit' in self.request.form:
+            # After a submit an unchecked :boolean checkbox is absent, so
+            # reflect what the user actually chose instead of the default.
+            return self.request.form.get('exclude_members_folder', False)
+        # Fresh form: checked by default (the safe choice).
+        return True
 
     def dry_run(self):
         """Do we have to do a dry run ? """
-        return self.request.form.get('dry_run', True)
+        if 'submit' in self.request.form:
+            return self.request.form.get('dry_run', False)
+        # Fresh form: checked by default (the safe choice).
+        return True
 
     def delete_old_creators(self):
         """Do we have to delete old owners from the creators list ? """
@@ -52,6 +61,7 @@ class ChangeOwner(BrowserView):
         """Do must change the modification datetime ? """
         return self.request.form.get('change_modification_date', False)
 
+    @memoize
     def list_authors(self):
         """Returns a list of members that have created objects
         """
@@ -83,19 +93,24 @@ class ChangeOwner(BrowserView):
         members = []
         newowner = self.request.form.get('newowner', '')
 
-        # plone members
+        # plone members. We deliberately only list site users here: the
+        # ownership change resolves the new owner via the site's acl_users /
+        # portal_membership (see _change_ownership), so Zope-root-only users
+        # could be selected but never actually assigned.
         acl_users = getToolByName(self.context, 'acl_users')
-        users = list(acl_users.searchUsers())
-        # + zope root members
-        users = users + list(self.context.getPhysicalRoot().acl_users.searchUsers())
 
-        for user in users:
-            info = self.membership.getMemberInfo(user['userid'])
+        seen = set()
+        for user in acl_users.searchUsers():
+            userid = user['userid']
+            if userid in seen:
+                continue
+            seen.add(userid)
+            info = self.membership.getMemberInfo(userid)
             if info and info['fullname']:
-                d = dict(id=user['userid'], name="%s (%s)" % (info['fullname'], user['userid']))
+                d = dict(id=userid, name="%s (%s)" % (info['fullname'], userid))
             else:
-                d = dict(id=user['userid'], name=user['userid'])
-            if user['userid'] == newowner:
+                d = dict(id=userid, name=userid)
+            if userid == newowner:
                 d['selected'] = 1
             else:
                 d['selected'] = 0
@@ -135,13 +150,19 @@ class ChangeOwner(BrowserView):
 
             #clean up
             old_owners = [c for c in old_owners if c != new_owner]
+            if not old_owners:
+                # The new owner was the only selected old owner -> nothing to do.
+                self.status.append(self.same_owner_message)
+                return self.template()
 
             members_folder = self.membership.getMembersFolder()
             members_folder_path = None
             if members_folder:
-                members_folder_path = '/'.join(self.membership.getMembersFolder().getPhysicalPath())
+                members_folder_path = '/'.join(members_folder.getPhysicalPath())
             query = {'Creator': old_owners}
             if path:
+                if not path.startswith('/'):
+                    path = '/' + path
                 query['path'] = '/'.join(self.context.portal_url.getPortalObject().getPhysicalPath()) + path
 
             count = 0

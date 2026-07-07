@@ -1,6 +1,6 @@
 from setuptools import setup, find_namespace_packages
 
-version = '2.1'
+version = '2.2.dev0'
 
 tests_require = [
     'plone.app.testing',

@@ -24,6 +24,8 @@
   </div>
 
   <form action="./change-owner" method="post">
+    <input type="hidden" name="_authenticator"
+           tal:attributes="value context/@@authenticator/token" />
     <div class="form-group field">
       <label for="path" i18n:translate="">Path filter</label>
       <input type="text" name="path" id="path" size="50"

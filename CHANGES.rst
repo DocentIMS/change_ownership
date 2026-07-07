@@ -1,6 +1,26 @@
 Changelog
 =========
 
+2.2 (unreleased)
+----------------
+
+- Added the CSRF ``_authenticator`` token to the change-owner form so that
+  submitting it no longer trips ``plone.protect``'s confirmation interstitial
+  on Plone 6.
+- The "new owner" list now only offers site users. Zope-root-only users could
+  be selected but never assigned (``_change_ownership`` resolves the owner via
+  the site's ``acl_users`` / ``portal_membership``), which raised a raw
+  ``KeyError``. Duplicate user ids are also filtered out.
+- The ``dry_run`` and ``exclude_members_folder`` checkboxes now keep their
+  unchecked state after a submit instead of re-rendering as checked.
+- Selecting only the new owner as the old owner is now a clearly reported
+  no-op instead of running an empty catalog query.
+- The path filter is normalised to a leading ``/`` so a value like ``events``
+  no longer mismatches (previously became ``/portalevents``).
+- Minor cleanups: reuse the members-folder lookup instead of calling it twice
+  and memoize ``list_authors`` for consistency with ``list_members``.
+
+
 2.1 (2026-06-09)
 ----------------
 
